@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XICOSOFT Fiscal Pro | Plataforma Contable Chihuahua</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm no-print">
+    <div class="card-xiso px-8 py-6 flex flex-col items-center gap-3">
+      <i class="fa-solid fa-circle-notch fa-spin text-3xl text-sky-400"></i>
+      <p id="loader-text" class="text-sm font-medium text-slate-200">Procesando en servidor...</p>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md rounded-xl px-5 py-3.5 text-sm font-semibold shadow-2xl no-print"></div>
+
+  <!-- ==================== VISTA LOGIN ==================== -->
+  <section id="view-login" class="min-h-screen flex items-center justify-center p-4 no-print">
+    <div class="card-xiso w-full max-w-md p-8">
+      <div class="text-center mb-6">
+        <div class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400 mb-3">
+          <i class="fa-solid fa-scale-balanced text-2xl"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">XICOSOFT Fiscal Pro</h1>
+        <p class="text-xs text-slate-400 mt-1">Motor Multi-Régimen SAT + ISN Chihuahua</p>
+      </div>
+
+      <form id="form-login" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">CORREO ELECTRÓNICO</label>
+          <input type="email" id="login-email" class="input-xiso" value="admin@despacho.com" required />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">PIN DE ACCESO</label>
+          <input type="password" id="login-pin" class="input-xiso" placeholder="••••" required />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-sky-400 hover:bg-sky-500 text-slate-950 font-bold text-sm transition">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i>INGRESAR AL DESPACHO
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="view-app" class="hidden min-h-screen flex flex-col">
+
+    <!-- NAVBAR -->
+    <header class="border-b border-slate-800 bg-[#0D1B33] sticky top-0 z-30 no-print">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="h-9 w-9 rounded-xl bg-sky-400/15 text-sky-400 flex items-center justify-center">
+            <i class="fa-solid fa-calculator"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-base leading-tight">XICOSOFT Fiscal Pro</h2>
+            <p id="user-badge" class="text-[11px] text-slate-400"></p>
+          </div>
+        </div>
+
+        <!-- SELECTOR EMPRESA + EJERCICIO + MES -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="ctx-empresa" class="input-xiso !w-auto min-w-[220px] font-semibold"></select>
+          <select id="ctx-ejercicio" class="input-xiso !w-24 font-semibold">
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+            <option value="2027">2027</option>
+          </select>
+          <select id="ctx-mes" class="input-xiso !w-36 font-semibold">
+            <option value="1">ENERO</option>
+            <option value="2">FEBRERO</option>
+            <option value="3">MARZO</option>
+            <option value="4">ABRIL</option>
+            <option value="5">MAYO</option>
+            <option value="6">JUNIO</option>
+            <option value="7">JULIO</option>
+            <option value="8">AGOSTO</option>
+            <option value="9">SEPTIEMBRE</option>
+            <option value="10">OCTUBRE</option>
+            <option value="11" selected>NOVIEMBRE</option>
+            <option value="12">DICIEMBRE</option>
+          </select>
+          <button id="btn-logout" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-red-500/20 hover:text-red-400 text-slate-300 text-xs font-semibold transition" title="Cerrar Sesión">
+            <i class="fa-solid fa-power-off"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- TABS DE NAVEGACIÓN -->
+      <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap gap-2">
+        <button class="tab-btn active" data-tab="tab-declaracion"><i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Declaración Mensual</button>
+        <button class="tab-btn" data-tab="tab-isn"><i class="fa-solid fa-users-gear mr-1.5"></i>ISN Chihuahua</button>
+        <button class="tab-btn" data-tab="tab-resumen"><i class="fa-solid fa-file-pdf mr-1.5"></i>Resumen al Cliente</button>
+        <button class="tab-btn" data-tab="tab-empresas"><i class="fa-solid fa-building mr-1.5"></i>Empresas / Clientes</button>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto p-4 flex-1 space-y-6">
+
+      <!-- BANNER DE RÉGIMEN ACTIVO -->
+      <div id="regimen-banner" class="card-xiso px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 font-bold" id="badge-regimen">SIN EMPRESA</span>
+          <span class="text-slate-300" id="badge-rfc">RFC: ---</span>
+          <span class="text-slate-400" id="badge-extras"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-semibold transition">
+            <i class="fa-solid fa-file-excel mr-1.5"></i>Importar Excel/CSV CONTPAQi
+            <input type="file" id="file-contpaqi" accept=".xlsx,.xls,.csv" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1: DECLARACIÓN MENSUAL ==================== -->
+      <section id="tab-declaracion" class="tab-panel space-y-6 no-print">
+        <form id="form-declaracion" class="space-y-6">
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- COL 1: INGRESOS -->
+            <div class="card-xiso p-5 space-y-3">
+              <h3 class="text-sm font-bold text-sky-400 uppercase tracking-wider border-b border-slate-700 pb-2">
+                <i class="fa-solid fa-arrow-trend-up mr-2"></i>1. Ingresos del Mes
+              </h3>
+              <div>
+                <label class="text-xs text-slate-300">Ingresos Tasa 16%</label>
+                <input type="number" step="0.01" id="dec-ing16" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Ingresos Tasa 8% (Zona Fronteriza)</label>
+                <input type="number" step="0.01" id="dec-ing8" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Ingresos Tasa 0%</label>
+                <input type="number" step="0.01" id="dec-ing0" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Ingresos Exentos</label>
+                <input type="number" step="0.01" id="dec-ingEx" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Otros Ingresos Acumulables</label>
+                <input type="number" step="0.01" id="dec-otrosIng" class="input-xiso" value="0" />
+              </div>
+            </div>
+
+            <!-- COL 2: DEDUCCIONES Y SALDOS -->
+            <div class="card-xiso p-5 space-y-3">
+              <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider border-b border-slate-700 pb-2">
+                <i class="fa-solid fa-arrow-trend-down mr-2"></i>2. Deducciones y Saldos
+              </h3>
+              <div>
+                <label class="text-xs text-slate-300">Deducciones / Gastos Tasa 16%</label>
+                <input type="number" step="0.01" id="dec-ded16" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Deducciones / Gastos Tasa 8%</label>
+                <input type="number" step="0.01" id="dec-ded8" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Deducciones Tasa 0% / Exentas</label>
+                <input type="number" step="0.01" id="dec-ded0" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Gastos No Afectos a IVA (Nómina, etc.)</label>
+                <input type="number" step="0.01" id="dec-gastosNoIva" class="input-xiso" value="0" />
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div>
+                  <label class="text-[11px] text-slate-400">Pagos Prov. Ant. (Auto si vacío)</label>
+                  <input type="number" step="0.01" id="dec-pagosProvAnt" class="input-xiso" placeholder="Auto" />
+                </div>
+                <div>
+                  <label class="text-[11px] text-slate-400">IVA Favor Mes Ant. (Auto)</label>
+                  <input type="number" step="0.01" id="dec-ivaFavorAnt" class="input-xiso" placeholder="Auto" />
+                </div>
+              </div>
+            </div>
+
+            <!-- COL 3: RETENCIONES Y AJUSTES -->
+            <div class="card-xiso p-5 space-y-3">
+              <h3 class="text-sm font-bold text-purple-400 uppercase tracking-wider border-b border-slate-700 pb-2">
+                <i class="fa-solid fa-hand-holding-dollar mr-2"></i>3. Retenciones y Acreditamientos
+              </h3>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-slate-300">ISR Retenido por Clientes</label>
+                  <input type="number" step="0.01" id="dec-isrRetCli" class="input-xiso" value="0" />
+                </div>
+                <div>
+                  <label class="text-[11px] text-slate-300">IVA Retenido por Clientes</label>
+                  <input type="number" step="0.01" id="dec-ivaRetCli" class="input-xiso" value="0" />
+                </div>
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Retención ISR Sueldos y Salarios</label>
+                <input type="number" step="0.01" id="dec-retSueldos" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Retención ISR Asimilados</label>
+                <input type="number" step="0.01" id="dec-retAsim" class="input-xiso" value="0" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-slate-300">Ret. ISR Hon/Arr 10%</label>
+                  <input type="number" step="0.01" id="dec-retHon10" class="input-xiso" value="0" />
+                </div>
+                <div>
+                  <label class="text-[11px] text-slate-300">Retención IVA Terceros</label>
+                  <input type="number" step="0.01" id="dec-retIvaTerc" class="input-xiso" value="0" />
+                </div>
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Pérdidas Fiscales Aplicadas</label>
+                <input type="number" step="0.01" id="dec-perdidas" class="input-xiso" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <!-- NOTAS PARA EL CLIENTE + BOTÓN CALCULAR -->
+          <div class="card-xiso p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="w-full">
+              <label class="block text-xs font-semibold text-slate-300 mb-1">EXPLICACIÓN BREVE PARA EL CLIENTE (APARECERÁ EN SU RESUMEN)</label>
+              <input type="text" id="dec-notas" class="input-xiso" placeholder="Ej. El IVA disminuyó este mes gracias a las compras de equipo facturadas..." />
+            </div>
+            <button type="submit" class="w-full md:w-auto whitespace-nowrap px-8 py-3 rounded-xl bg-sky-400 hover:bg-sky-500 text-slate-950 font-bold text-sm transition shadow-lg">
+              <i class="fa-solid fa-gears mr-2"></i>CALCULAR Y GUARDAR
+            </button>
+          </div>
+        </form>
+
+        <!-- RESULTADO INMEDIATO -->
+        <div id="resultado-calculo" class="hidden grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div class="card-xiso p-4">
+            <p class="text-xs text-slate-400">ISR A PAGAR</p>
+            <p id="res-isr" class="text-xl font-bold text-white mt-1">$0</p>
+          </div>
+          <div class="card-xiso p-4">
+            <p class="text-xs text-slate-400">IVA A PAGAR</p>
+            <p id="res-iva" class="text-xl font-bold text-white mt-1">$0</p>
+            <p id="res-iva-favor" class="text-[11px] text-emerald-400 mt-0.5"></p>
+          </div>
+          <div class="card-xiso p-4">
+            <p class="text-xs text-slate-400">RETENCIONES SAT</p>
+            <p id="res-ret" class="text-xl font-bold text-white mt-1">$0</p>
+          </div>
+          <div class="card-xiso p-4">
+            <p class="text-xs text-slate-400">ISN CHIHUAHUA</p>
+            <p id="res-isn" class="text-xl font-bold text-white mt-1">$0</p>
+          </div>
+          <div class="card-xiso p-4 border-sky-400/60 bg-sky-500/10">
+            <p class="text-xs text-sky-300 font-bold">GRAN TOTAL A PAGAR</p>
+            <p id="res-total" class="text-2xl font-extrabold text-sky-400 mt-1">$0</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ISN CHIHUAHUA ==================== -->
+      <section id="tab-isn" class="tab-panel hidden space-y-6 no-print">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form id="form-isn" class="card-xiso p-6 space-y-4">
+            <h3 class="text-base font-bold text-sky-400 border-b border-slate-700 pb-2">
+              <i class="fa-solid fa-landmark mr-2"></i>Cálculo ISN Estado de Chihuahua
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-slate-300">Número de Empleados</label>
+                <input type="number" id="isn-empleados" class="input-xiso" value="1" min="0" required />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Tasa Recargos (0 si en tiempo)</label>
+                <input type="number" step="0.0001" id="isn-recargos" class="input-xiso" value="0" />
+              </div>
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">Total Remuneraciones Pagadas (Nómina)</label>
+              <input type="number" step="0.01" id="isn-pagadas" class="input-xiso" value="0" required />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">Total Remuneraciones Exentas</label>
+              <input type="number" step="0.01" id="isn-exentas" class="input-xiso" value="0" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-500 text-slate-950 font-bold text-sm transition">
+              <i class="fa-solid fa-calculator mr-2"></i>CALCULAR Y GUARDAR ISN
+            </button>
+          </form>
+
+          <div class="card-xiso p-6 space-y-3">
+            <h3 class="text-base font-bold text-slate-200 border-b border-slate-700 pb-2">Desglose Estatal Determinado</h3>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between"><span class="text-slate-400">Base Gravable:</span><span id="isn-out-base" class="font-semibold">$0.00</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Impuesto Causado (4%):</span><span id="isn-out-causado" class="font-semibold">$0.00</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Impuesto Universitario (6%):</span><span id="isn-out-univ" class="font-semibold">$0.00</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Contribución Extraordinaria 10%:</span><span id="isn-out-ex10" class="font-semibold">$0.00</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Contribución Extraordinaria 5%:</span><span id="isn-out-ex5" class="font-semibold">$0.00</span></div>
+              <div class="flex justify-between"><span class="text-emerald-400">(-) Estímulo Fiscal Aplicado:</span><span id="isn-out-est" class="font-semibold text-emerald-400">-$0.00</span></div>
+              <div class="flex justify-between border-t border-slate-700 pt-3 text-lg font-bold text-sky-400">
+                <span>TOTAL ISN A PAGAR:</span><span id="isn-out-total">$0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: RESUMEN EJECUTIVO AL CLIENTE ==================== -->
+      <section id="tab-resumen" class="tab-panel hidden space-y-4">
+        <div class="flex justify-end gap-3 no-print">
+          <button id="btn-refresh-resumen" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">
+            <i class="fa-solid fa-rotate mr-1.5"></i>Actualizar Historial
+          </button>
+          <button onclick="window.print()" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs">
+            <i class="fa-solid fa-print mr-1.5"></i>Imprimir / Guardar PDF para Cliente
+          </button>
+        </div>
+
+        <div id="print-resumen-cliente" class="card-xiso p-8 space-y-6">
+          <div class="flex justify-between items-start border-b border-slate-700 pb-4">
+            <div>
+              <h2 class="text-2xl font-extrabold text-sky-400">RESUMEN EJECUTIVO DE IMPUESTOS</h2>
+              <p id="rep-empresa" class="text-lg font-bold mt-1">---</p>
+              <p id="rep-rfc-regimen" class="text-xs text-slate-400">---</p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-slate-400 uppercase">Periodo Fiscal</p>
+              <p id="rep-periodo" class="text-lg font-bold">---</p>
+              <p class="text-[11px] text-slate-400 mt-1">Estado de Chihuahua</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="print-card rounded-xl border border-slate-700 p-4 space-y-2 text-sm">
+              <h4 class="font-bold text-sky-400 uppercase text-xs mb-2">Impuestos Federales (SAT)</h4>
+              <div class="flex justify-between"><span>ISR del Periodo:</span><strong id="rep-isr">$0</strong></div>
+              <div class="flex justify-between"><span>IVA a Pagar:</span><strong id="rep-iva">$0</strong></div>
+              <div class="flex justify-between"><span>Retenciones (Sueldos / Terceros):</span><strong id="rep-ret">$0</strong></div>
+              <div class="flex justify-between text-emerald-400"><span>IVA Saldo a Favor (Para mes sig.):</span><strong id="rep-iva-fav">$0</strong></div>
+            </div>
+
+            <div class="print-card rounded-xl border border-slate-700 p-4 space-y-2 text-sm">
+              <h4 class="font-bold text-amber-400 uppercase text-xs mb-2">Impuesto Estatal (Chihuahua)</h4>
+              <div class="flex justify-between"><span>Impuesto Sobre Nóminas (ISN):</span><strong id="rep-isn">$0</strong></div>
+              <div class="border-t border-slate-700 pt-3 mt-3 flex justify-between text-lg font-extrabold text-sky-400">
+                <span>TOTAL A PAGAR DEL MES:</span><span id="rep-gran-total">$0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="print-card rounded-xl border border-slate-700 p-4">
+            <h4 class="font-bold text-xs uppercase text-slate-400 mb-1">Explicación y Comentarios del Despacho</h4>
+            <p id="rep-notas" class="text-sm leading-relaxed">Sin comentarios registrados para este periodo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: EMPRESAS / CLIENTES ==================== -->
+      <section id="tab-empresas" class="tab-panel hidden space-y-6 no-print">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form id="form-empresa" class="card-xiso p-6 space-y-3">
+            <h3 class="text-sm font-bold text-sky-400 uppercase border-b border-slate-700 pb-2">Alta / Edición de Cliente</h3>
+            <input type="hidden" id="emp-id" />
+            <div>
+              <label class="text-xs text-slate-300">Razón Social / Nombre</label>
+              <input type="text" id="emp-razon" class="input-xiso input-upper" required />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">RFC</label>
+              <input type="text" id="emp-rfc" class="input-xiso input-upper" maxlength="13" required />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">Régimen Fiscal</label>
+              <select id="emp-regimen" class="input-xiso">
+                <option value="601">601 - Persona Moral Régimen General</option>
+                <option value="626_PM">626 - Persona Moral RESICO</option>
+                <option value="612">612 - Persona Física Act. Empresarial y Prof.</option>
+                <option value="626_PF">626 - Persona Física RESICO</option>
+                <option value="606">606 - Persona Física Arrendamiento</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-300">Coef. Utilidad (Solo 601)</label>
+                <input type="number" step="0.0001" id="emp-cu" class="input-xiso" value="0" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Empleados Base</label>
+                <input type="number" id="emp-empleados" class="input-xiso" value="0" />
+              </div>
+            </div>
+            <div class="flex items-center gap-4 pt-1 text-xs">
+              <label class="flex items-center gap-2"><input type="checkbox" id="emp-frontera" checked /> Zona Fronteriza (8%)</label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="emp-ciega" /> Ded. Ciega 35% (606)</label>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-500 text-slate-950 font-bold text-sm">
+              <i class="fa-solid fa-save mr-2"></i>GUARDAR CLIENTE
+            </button>
+          </form>
+
+          <div class="card-xiso p-6 lg:col-span-2 overflow-x-auto">
+            <h3 class="text-sm font-bold text-slate-200 uppercase border-b border-slate-700 pb-2 mb-3">Cartera de Clientes Activos</h3>
+            <table class="w-full text-left text-xs">
+              <thead class="text-slate-400 border-b border-slate-700">
+                <tr>
+                  <th class="py-2">RAZÓN SOCIAL</th>
+                  <th class="py-2">RFC</th>
+                  <th class="py-2">RÉGIMEN</th>
+                  <th class="py-2">CU</th>
+                  <th class="py-2">ACCIÓN</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-empresas" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
